@@ -1,0 +1,208 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>CRM API Contract Guard Generator</title>
+<style>
+:root{font:15px/1.55 system-ui,sans-serif;color:#192d38;background:#f5f7f6}*{box-sizing:border-box}body{margin:0}main{max-width:1190px;margin:auto;padding:38px 24px 80px}header{border-radius:20px;background:#172f38;color:white;padding:35px 38px;margin-bottom:20px}header p{max-width:760px;color:#c7d9d8;margin-bottom:12px}h1{font-size:clamp(27px,4vw,40px);line-height:1.12;margin:10px 0}h2{font-size:21px;margin:0 0 6px}h3{font-size:15px}p{margin:6px 0 15px}.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#b4e2cc;font-weight:700}.panel{background:white;border:1px solid #d9e3df;border-radius:16px;padding:24px;margin-bottom:18px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{font-weight:650;font-size:14px;display:block;margin:8px 0 4px}textarea,input,select{font:inherit;color:#192d38;border:1px solid #aebfba;background:#fbfdfc;border-radius:8px;padding:10px;width:100%}textarea{font:13px/1.5 ui-monospace,monospace;min-height:210px;resize:vertical}textarea[readonly]{min-height:180px}button{border:0;border-radius:9px;background:#176249;color:white;font:600 14px system-ui;padding:11px 15px;cursor:pointer;margin:5px 5px 5px 0}button:disabled{opacity:.45;cursor:not-allowed}button.quiet,button.candidate{background:#edf4f1;color:#145940}button.candidate{font:12px ui-monospace,monospace;overflow-wrap:anywhere;text-align:left}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e5a54f;outline-offset:2px}.muted{color:#52666c;font-size:13px}.badge{display:inline-block;border-radius:999px;padding:4px 12px;background:#e5e9e8;font-weight:700;font-size:13px}.pass{color:#165f3d;background:#e0f4e8}.bad{color:#9d2a27;background:#fce6e2}.rule,.columns{display:grid;grid-template-columns:2fr 1.3fr 120px 90px;gap:8px;align-items:center;margin:8px 0}.columns{font-size:12px;font-weight:700;color:#52666c}.rule button{margin:0}.actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.hint{background:#fff8e7;border-left:4px solid #d49635;padding:13px;margin:13px 0;color:#674b22;border-radius:6px}#message{font-weight:600;min-height:25px;overflow-wrap:anywhere}#findings li{font:13px/1.65 ui-monospace,monospace;overflow-wrap:anywhere}#suggestions{max-height:200px;overflow:auto}#expect{width:auto}input[type=checkbox]{width:auto}footer{color:#52666c;font-size:13px}.section-number{color:#176249;font-weight:700;margin-right:6px}@media(max-width:720px){main{padding:18px 12px}.grid{grid-template-columns:1fr}.rule{grid-template-columns:1fr 1fr}.columns{display:none}header,.panel{padding:20px}}
+</style></head><body><main>
+<header><div class="eyebrow">Offline utility / v0.1.0 preview</div><h1>CRM API Contract Guard Generator</h1><p>An HTTP 200 response can still break your automation. Choose the exact fields your workflow depends on, compare a known-good and changed response, and generate a validation step for n8n before writing to your CRM.</p><button id="example">Load synthetic example</button><button id="clear" class="quiet">Clear all</button></header>
+<div class="hint"><strong>Privacy:</strong> use synthetic or redacted JSON only. No API calls, credentials, storage or remote assets. Fixture downloads contain whatever you paste; only the generated guard contains rules without fixture values.</div>
+<section class="panel"><h2><span class="section-number">01</span> Compare two fixtures</h2><p class="muted">Paste the actual JSON shape reaching your n8n Code node, after HTTP response wrapping/splitting. A fixture is not a schema.</p><div class="grid"><div><label for="baseline">Known-good response</label><textarea id="baseline" spellcheck="false" placeholder='{"records":[{"id":"demo-01","active":false}]}'></textarea></div><div><label for="changed">Changed or negative response</label><textarea id="changed" spellcheck="false" placeholder='{"records":[{"contactId":"demo-01","active":false}]}'></textarea></div></div><button id="discover" class="quiet">Discover baseline paths</button><p class="muted">Click a suggested path to add it explicitly. Observed values do not imply required fields.</p><div id="suggestions"></div></section>
+<section class="panel"><h2><span class="section-number">02</span> Define the contract</h2><p class="muted">Path syntax: /records/*/id checks every array item; empty path means root; ~0 for ~, ~1 for /, ~2 for literal *. Use comma-separated types: string, number, integer (safe), boolean, object, array, nonempty-array, null. Optional permits absence, not a wrong type. Empty arrays pass element rules; choose nonempty-array if needed. Pagination is only checked if you add its fields.</p><div class="columns"><span>Path</span><span>Accepted types</span><span>Presence</span><span></span></div><div id="rules"></div><button id="add" class="quiet">+ Add explicit rule</button><label for="expect">Expected outcome of changed fixture</label><select id="expect"><option value="block">Block unsafe response</option><option value="pass">Accept compatible response</option></select></section>
+<section class="panel"><h2><span class="section-number">03</span> Validate and review</h2><div class="actions"><button id="run">Run contract check</button><span id="verdict" class="badge neutral">Not yet checked</span></div><p id="message" role="status" aria-live="polite"></p><div id="findings"></div></section>
+<section class="panel"><h2><span class="section-number">04</span> Export reviewed guard</h2><p class="muted">n8n JavaScript Code node, Run Once for All Items. Set On Error to Stop Workflow. If any item fails, the entire batch is blocked before the downstream CRM write. No automatic retry or quarantine.</p><label for="code">Generated JavaScript</label><textarea id="code" readonly spellcheck="false"></textarea><div class="actions"><button id="copy" disabled>Copy code</button><button id="download-code" disabled>Download JavaScript</button></div><label><input type="checkbox" id="confirm-redacted"> I confirm these fixtures are synthetic or redacted; downloads include their values.</label><button id="download-fixtures" disabled class="quiet">Download fixture tests (JSON)</button></section>
+<footer>Independent open-source utility • MIT • No affiliation with n8n or any CRM vendor. Shape validation only; no guarantee of semantic correctness, completeness or live integration behavior.</footer>
+</main>
+<script>/* CRM API Contract Guard Generator, MIT. Pure validation, no IO. */
+function createGuard() {
+  "use strict";
+  const types = ["string","number","integer","boolean","object","array","null","nonempty-array"];
+  const own = (obj,key) => Object.prototype.hasOwnProperty.call(obj,key);
+  const esc = s => String(s).replace(/~/g,"~0").replace(/\//g,"~1").replace(/\*/g,"~2");
+  function split(path) {
+    if (typeof path !== "string" || path.length > 512 ||
+        (path !== "" && !path.startsWith("/")) || /~(?![012])/u.test(path))
+      throw Error("Use a slash-delimited path (empty means root); escape ~, / and literal * as ~0, ~1, ~2.");
+    const parts = path === "" ? [] : path.slice(1).split("/");
+    if (parts.length > 32) throw Error("Maximum path depth is 32.");
+    return parts.map(p => ({wild:p==="*",key:p.replace(/~[012]/g,m=>({"~0":"~","~1":"/","~2":"*"})[m])}));
+  }
+  function actual(v) {
+    if (v === null) return "null";
+    if (Array.isArray(v)) return "array";
+    if (typeof v === "number") return Number.isFinite(v) ? "number" : "non-finite number";
+    return typeof v;
+  }
+  function accepts(v,t) {
+    if(t==="integer") return Number.isSafeInteger(v);
+    if(t==="nonempty-array") return Array.isArray(v)&&v.length>0;
+    return actual(v)===t;
+  }
+  function compile(rules) {
+    if(!Array.isArray(rules)||rules.length<1||rules.length>64) throw Error("Select 1–64 explicit rules.");
+    const seen=new Set();
+    return rules.map(r=>{
+      if(!r||typeof r.required!=="boolean"||!Array.isArray(r.types)||!r.types.length||
+         r.types.some(t=>!types.includes(t))) throw Error("Each rule needs an explicit presence choice and accepted types.");
+      const parts=split(r.path);
+      
+      const identity=JSON.stringify(parts.map(p=>[p.wild,p.key]));
+      if(seen.has(identity))throw Error("Duplicate path: "+r.path);
+      seen.add(identity);
+      return {path:r.path,parts,required:r.required,types:[...new Set(r.types)]};
+    });
+  }
+  function validate(value,rules) {
+    const compiled=compile(rules), findings=[];
+    let visits=0,limited=false;
+    function add(rule,path,reason,found) {
+      if(findings.length<100) findings.push({rule:rule.path,path,reason,expected:rule.types.join(" | "),found});
+      else limited=true;
+    }
+    function walk(v,rule,i,path) {
+      if(++visits>50000){limited=true;return;}
+      if(i===rule.parts.length){
+        if(!rule.types.some(t=>accepts(v,t))) add(rule,path,"TYPE",actual(v));
+        return;
+      }
+      const p=rule.parts[i];
+      if(p.wild){
+        if(!Array.isArray(v)){add(rule,path,"ARRAY_REQUIRED",actual(v));return;}
+        // Empty arrays have no elements to inspect. Choose nonempty-array for strict nonempty.
+        for(let j=0;j<v.length&&!limited;j++){
+          if(!own(v,j)){add(rule,path+"/"+j,"MISSING","missing");continue;}
+          walk(v[j],rule,i+1,path+"/"+j);
+        }
+        return;
+      }
+      if(v===null||typeof v!=="object"){
+        add(rule,path,"PARENT_TYPE",actual(v)); return;
+      }
+      const next=path+"/"+esc(p.key);
+      // Array paths must be valid index positions, not length, prototype, or custom attributes.
+      if(Array.isArray(v)&&!/^(0|[1-9][0-9]*)$/.test(p.key)){
+        add(rule,next,"ARRAY_INDEX_REQUIRED",actual(v));return;
+      }
+      if(!own(v,p.key)){
+        if(rule.required)add(rule,next,"MISSING","missing");
+        return;
+      }
+      walk(v[p.key],rule,i+1,next);
+    }
+    for(const rule of compiled){if(limited)break;walk(value,rule,0,"");}
+    if(limited)findings.push({rule:"",path:"",reason:"LIMIT",expected:"within validation limits",found:"limit reached"});
+    return {ok:findings.length===0,findings};
+  }
+  function discover(value){
+    const found=new Map();let steps=0;
+    function visit(v,path,depth){
+      if(++steps>10000||depth>20||found.size>=200)return;
+      if(!found.has(path))found.set(path,new Set());
+      found.get(path).add(actual(v));
+      if(Array.isArray(v)){for(let i=0;i<v.length&&steps<=10000&&found.size<200;i++)visit(v[i],path+"/*",depth+1);}
+      else if(v!==null&&typeof v==="object"){
+        for(const k of Object.keys(v)){if(steps>10000||found.size>=200)break;visit(v[k],path+"/"+esc(k),depth+1);}
+      }
+    }
+    visit(value,"",0);
+    return [...found].map(([path,observed])=>({path,observed:[...observed]}));
+  }
+  function exportCode(rules) {
+    const cleaned=compile(rules).map(({path,required,types})=>({path,required,types}));
+    const serialized=JSON.stringify(cleaned,null,2).replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
+    return "// CRM API Contract Guard Generator | MIT | review before deployment\n"+
+      "// n8n JavaScript Code node: Run Once for All Items; On Error = Stop Workflow.\n"+
+      "// Rules only. No fixture values embedded, no HTTP requests, no credential handling.\n"+
+      "const guard = ("+createGuard.toString()+")();\n"+
+      "const rules = "+serialized+";\n"+
+      "const items = $input.all();\n"+
+      "if (!Array.isArray(items) || items.length === 0 || items.length > 10000) throw new Error('CRM contract guard: empty or excessive batch');\n"+
+      "for (let i = 0; i < items.length; i++) {\n"+
+      "  const result = guard.validate(items[i].json, rules);\n"+
+      "  if (!result.ok) { const f = result.findings[0]; throw new Error('CRM contract guard blocked item '+(i+1)+': '+f.reason+' at '+(f.path || '<root>')); }\n"+
+      "}\nreturn items;\n";
+  }
+  return {types,compile,validate,discover,exportCode};
+}
+if(typeof module!=="undefined"&&module.exports)module.exports=createGuard();
+</script><script>(()=>{
+  "use strict";
+  const G=createGuard(),$=id=>document.getElementById(id);
+  let candidates=[],result=null;
+  const good={records:[{id:"demo-01",amount:0,active:false,email:"demo@example.invalid"},{id:"demo-02",amount:42,active:true}],pagination:{next:null}};
+  const drift={records:[{contactId:"demo-01",amount:"0",active:false},{id:"demo-02",amount:null,active:true}],paging:{cursor:"example-only"}};
+  function make(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
+  function parse(id){const raw=$(id).value;if(raw.length>500000)throw Error("Fixture exceeds 500,000 characters.");return JSON.parse(raw);}
+  function message(s){$("message").textContent=s;}
+  function resetOutput(){result=null;$("findings").replaceChildren();$("verdict").textContent="Not yet checked";$("verdict").className="badge neutral";$("code").value="";$("copy").disabled=true;$("download-code").disabled=true;$("download-fixtures").disabled=true;}
+  function invalidate(){$("confirm-redacted").checked=false;resetOutput();message("Inputs or rules changed; run the guard again.");}
+  function addRule(path="",typeList=["string"],required=true){
+    if($("rules").children.length>=64){message("Maximum 64 rules.");return;}
+    const row=make("div",undefined,"rule");
+    const p=make("input");p.value=path;p.placeholder="/records/*/id";p.setAttribute("aria-label","JSON path");
+    const t=make("input");t.value=typeList.join(", ");t.placeholder="string, null";t.setAttribute("aria-label","Accepted types");
+    const presence=make("select");presence.setAttribute("aria-label","Presence");
+    for(const v of ["Required","Optional"]){const o=make("option",v);o.value=v;presence.append(o);}presence.value=required?"Required":"Optional";
+    const del=make("button","Remove","quiet");del.type="button";del.addEventListener("click",()=>{row.remove();invalidate();});
+    for(const input of [p,t,presence])input.addEventListener("input",invalidate);
+    row.append(p,t,presence,del);$("rules").append(row);invalidate();
+  }
+  function rules(){return [...$("rules").children].map(r=>{const [p,t,s]=r.children;return {path:p.value,types:t.value.split(",").map(x=>x.trim()).filter(Boolean),required:s.value==="Required"};});}
+  function showCandidates(){
+    $("suggestions").replaceChildren();
+    for(const c of candidates){
+      const b=make("button",(c.path||"<root>")+" · "+c.observed.join(" | "),"candidate");b.type="button";
+      b.addEventListener("click",()=>addRule(c.path,c.observed.filter(x=>G.types.includes(x)),true));
+      $("suggestions").append(b);
+    }
+  }
+  function discover(){try{candidates=G.discover(parse("baseline"));showCandidates();message("Observed paths only. Select the fields your workflow truly depends on; the list is capped at 200.");}catch(e){candidates=[];showCandidates();message("Baseline JSON is invalid or too large.");}}
+  function display(label,res){
+    const h=make("h3",label+" — "+(res.ok?"PASS":"BLOCKED"));
+    $("findings").append(h);
+    if(res.ok){$("findings").append(make("p","All selected rules passed.","muted"));return;}
+    const list=make("ul");
+    for(const f of res.findings) list.append(make("li",(f.path||"<root>")+" · "+f.reason+" · expected "+f.expected+"; found "+f.found));
+    $("findings").append(list);
+  }
+  function run(){
+    resetOutput();
+    try{
+      let base,changed;
+      try{base=parse("baseline");changed=parse("changed");}catch{throw Error("Both fixtures must be valid JSON and under the size limit.");}
+      const r=rules(), b=G.validate(base,r), c=G.validate(changed,r);
+      display("Baseline",b);display("Changed response",c);
+      const expected=$("expect").value==="pass";
+      const matches=b.ok&&c.ok===expected;
+      $("verdict").textContent=matches?"Fixtures match expectations":"Review required";
+      $("verdict").className="badge "+(matches?"pass":"bad");
+      if(!matches){message("Export locked: baseline must pass and changed fixture must match your selected expectation. Revise rules or fixtures, not the expectation just to force success.");return;}
+      result={rules:r,fixtures:[{name:"baseline",input:base,expect:"pass"},{name:"changed",input:changed,expect:expected?"pass":"block"}]};
+      $("code").value=G.exportCode(r);
+      $("copy").disabled=false;$("download-code").disabled=false;$("download-fixtures").disabled=false;
+      message("Guard generated. Review the selected rules and generated code before attaching to any workflow.");
+    }catch(e){message(e.message);}
+  }
+  function download(name,body,type){
+    const url=URL.createObjectURL(new Blob([body],{type}));
+    const a=make("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  $("discover").addEventListener("click",discover);
+  $("add").addEventListener("click",()=>addRule());
+  $("run").addEventListener("click",run);
+  $("example").addEventListener("click",()=>{
+    $("baseline").value=JSON.stringify(good,null,2);$("changed").value=JSON.stringify(drift,null,2);
+    $("rules").replaceChildren();$("expect").value="block";
+    for(const [path,t,req] of [["/records",["array"],true],["/records/*/id",["string"],true],["/records/*/amount",["number"],true],["/records/*/active",["boolean"],true],["/records/*/email",["string"],false],["/pagination/next",["string","null"],true]])addRule(path,t,req);
+    discover();run();
+  });
+  $("clear").addEventListener("click",()=>{$("baseline").value="";$("changed").value="";$("rules").replaceChildren();$("suggestions").replaceChildren();candidates=[];$("confirm-redacted").checked=false;$("expect").value="block";resetOutput();message("Cleared. Your clipboard and downloaded files, if any, are outside this page.");});
+  for(const id of ["baseline","changed","expect"])$(id).addEventListener("input",()=>{if(id==="baseline"){candidates=[];showCandidates();}invalidate();});
+  $("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("code").value);message("Code copied. Review before deploying.");}catch{$("code").focus();$("code").select();message("Clipboard unavailable. Use your normal copy shortcut or download the code.");}});
+  $("download-code").addEventListener("click",()=>{if(result)download("n8n-contract-guard.js",$("code").value,"text/javascript");});
+  $("download-fixtures").addEventListener("click",()=>{
+    if(!result)return;
+    if(!$("confirm-redacted").checked){message("Confirm the fixtures contain only redacted or synthetic data before downloading them.");return;}
+    download("contract-fixtures.json",JSON.stringify(result,null,2),"application/json");
+  });
+  resetOutput();
+})();
+</script>
+</body></html>
