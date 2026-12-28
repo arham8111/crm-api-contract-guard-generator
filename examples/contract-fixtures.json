@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {"path":"/records","types":["array"],"required":true},
+    {"path":"/records/*/id","types":["string"],"required":true},
+    {"path":"/records/*/amount","types":["number"],"required":true},
+    {"path":"/records/*/active","types":["boolean"],"required":true},
+    {"path":"/records/*/email","types":["string"],"required":false},
+    {"path":"/pagination/next","types":["null","string"],"required":true}
+  ],
+  "fixtures": [
+    {"name":"valid baseline","input":{"records":[{"id":"demo-01","amount":0,"active":false,"email":"demo@example.invalid"}],"pagination":{"next":null}},"expect":"pass"},
+    {"name":"renamed id","input":{"records":[{"contactId":"demo-01","amount":0,"active":false}],"pagination":{"next":null}},"expect":"block"},
+    {"name":"number string","input":{"records":[{"id":"demo-01","amount":"0","active":false}],"pagination":{"next":null}},"expect":"block"},
+    {"name":"missing pagination structure","input":{"records":[],"paging":{"next":null}},"expect":"block"},
+    {"name":"empty page allowed","input":{"records":[],"pagination":{"next":null}},"expect":"pass"},
+    {"name":"optional email malformed","input":{"records":[{"id":"demo-01","amount":0,"active":false,"email":null}],"pagination":{"next":null}},"expect":"block"}
+  ]
+}
